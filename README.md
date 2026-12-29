@@ -1,5 +1,9 @@
 # LW Cycle
 
+TradingView Pine Script reconstructions of Larry Williams tools. Scripts live in `indicators/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
+
+## Williams Cycle Forecast
+
 TradingView Pine Script reconstruction of Larry Williams' **Williams Cycle Forecast**.
 
 The StockCharts article [Predicting Tomorrow's Price Movements Today](https://articles.stockcharts.com/article/articles-chartwatchers-2023-08-predicting-tomorrows-price-mov-202/) (Karl Montevirgen, 29 August 2023) describes the indicator and its default **66-bar displacement**. It does not publish the formula or name the three cycles. The official StockCharts and TradeStation calculation is proprietary.
@@ -13,9 +17,7 @@ The StockCharts article [Predicting Tomorrow's Price Movements Today](https://ar
 
 Sine fitting, detrending, and blend weights are reconstruction choices. They are not the article's formula, and the plotted values will not match the paid StockCharts indicator.
 
-This repository does not publish the script on TradingView. Publishing needs a TradingView account.
-
-## Add it to a chart
+### Add the cycle script to a chart
 
 1. Open [TradingView](https://www.tradingview.com/) and open a chart.
 2. Open the **Pine Editor** at the bottom of the chart.
@@ -26,7 +28,7 @@ This repository does not publish the script on TradingView. Publishing needs a T
 
 The script opens in its own pane, as Williams Cycle Forecast (66) does on the article charts. The orange line is the blended cycle. The segment to the right of the last bar is the projection. The table lists the three cycle lengths found on the latest bar.
 
-## Inputs
+### Cycle inputs
 
 | Input | Default | Source |
 | --- | --- | --- |
@@ -39,10 +41,50 @@ The script opens in its own pane, as Williams Cycle Forecast (66) does on the ar
 
 Use it on daily or intraday charts, which is the use the article describes. Compare forecast peaks and troughs with price, then look at the projected line. The article treats those turns as approximations, not exact entries or exits.
 
-## What the article does specify
+### What the cycle article does specify
 
 - The forecast is a composite of three short-term cycles.
 - Default displacement is 66 bars and can be changed to fit the security.
 - Read peaks and troughs, check how price aligns with them, then look ahead.
 - A forecast-trend breakout is shown as a late buy example, not as a precise trigger.
 - Cycle timing can miss trend direction and still approximate turning points.
+
+## Williams Sentiment Index
+
+TradingView Pine Script reconstruction of Larry Williams' **sentiment index**.
+
+Williams published this as advisor sentiment. In *The Right Stock at the Right Time* (Wiley, 2003), chapter 9, the raw reading is the percent of surveyed analysts who are bullish, out of all votes cast. A reading over 75 is excessive bullishness. A reading of 25 or less is the zone where lows are most likely. He first described the index in *New Thinking in Technical Analysis* (2000). Later StockCharts and TradeStation versions use the same advisor survey and are more responsive. Those formulas are proprietary.
+
+The page sent as the reference, [Williams Sentiment Index (tradeviZion)](https://es.tradingview.com/script/nbfbGYbk-Williams-Sentiment-Index-tradeviZion/), is invite-only. Its public description says the line is built from the chart's own price and does not use advisor polls. That is a different formula from the index Williams published. `indicators/williams-sentiment-index.pine` follows Williams' published index. It does not copy that page, and it does not treat price as the survey.
+
+Williams also says the traded index is proprietary beyond the raw percent: public activity, put/call ratios, and smoothing are blended in, and the weights are not published. This script does not invent those weights.
+
+### Add the sentiment script to a chart
+
+1. Open [TradingView](https://www.tradingview.com/) and open a chart. Daily or weekly is the use Williams and StockCharts describe.
+2. Open the **Pine Editor** at the bottom of the chart.
+3. Delete any existing editor text.
+4. Paste the full contents of `indicators/williams-sentiment-index.pine`.
+5. Click **Save**, then **Add to chart**.
+
+The script opens in its own pane. The green line is the bullish percent. Red and green levels mark the overbought and oversold inputs, default 75 and 25. Shading marks a reading above the overbought level or at or below the oversold level. The table shows the reading, the 18-week trend check, and the survey symbol.
+
+An extreme is a setup. Williams said to wait for price, and that the better buy readings came when the weekly close was above the 18-week average of weekly closes.
+
+### Sentiment inputs
+
+| Input | Default | Source |
+| --- | --- | --- |
+| Bullish percent symbol | AAII:BULLISH | Reconstruction proxy. Williams' per-stock advisor survey is not on TradingView. |
+| Survey timeframe | W | Williams and AAII both use weekly readings |
+| Overbought level | 75 | Williams, 2003 |
+| Oversold level | 25 | Williams, 2003 |
+| Show background colors | On | Display only |
+| Show 18-week trend filter | On | Williams, 2003. Does not change the sentiment line. |
+| Trend average length | 18 weeks | Williams, 2003 |
+| Show put/call companion | Off | Williams named put/call as a factor. The blend weight is unpublished, so the ratio is shown only in the table. |
+| Put/call symbol | USI:PCCE | CBOE equity put/call on TradingView. Market-wide. |
+| Normalize to lookback range | Off | Reconstruction only. The published rule uses the raw bullish percent. |
+| Normalization length | 156 | Reconstruction only. Three years of weekly bars. |
+
+AAII:BULLISH is the weekly percent of individual investors who are bullish on the US stock market. It is not Williams' advisor count, and it is not specific to the chart symbol. Point the symbol input at another 0-100 bullish series if you have one, including a Williams or Genesis feed. AAII bullish readings usually sit well below 75, so the published 75 line may rarely be reached on that proxy.
