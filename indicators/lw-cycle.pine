@@ -25,6 +25,28 @@ minP = math.min(minPeriod, maxPeriod)
 maxP = math.min(math.max(minPeriod, maxPeriod), math.floor(searchLen / 2))
 n = searchLen
 
+// Pine counts a for-loop downward when "from" is greater than "to".
+// A loop such as "for b = size to size - 1" therefore requests index == size.
+f_in_bounds(int index, int size) =>
+    index >= 0 and index < size
+
+f_get_float(float[] id, int index) =>
+    f_in_bounds(index, array.size(id)) ? array.get(id, index) : na
+
+f_get_int(int[] id, int index) =>
+    f_in_bounds(index, array.size(id)) ? array.get(id, index) : na
+
+f_get_line(line[] id, int index) =>
+    f_in_bounds(index, array.size(id)) ? array.get(id, index) : na
+
+f_set_float(float[] id, int index, float value) =>
+    if f_in_bounds(index, array.size(id))
+        array.set(id, index, value)
+
+f_set_int(int[] id, int index, int value) =>
+    if f_in_bounds(index, array.size(id))
+        array.set(id, index, value)
+
 f_sep(int period, int other) =>
     gap = math.max(2, math.round(math.min(period, other) * 0.12))
     math.abs(period - other) > gap
@@ -32,11 +54,17 @@ f_sep(int period, int other) =>
 f_value_at(float barPos, int nChosen, float weightSum, string blend, int[] chosenP, float[] chosenS, float[] chosenA, float[] chosenB) =>
     total = 0.0
     if nChosen > 0 and weightSum != 0
-        for c = 0 to nChosen - 1
-            period = array.get(chosenP, c)
-            w = blend == "Equal" ? 1.0 / weightSum : array.get(chosenS, c) / weightSum
-            omega = 2.0 * math.pi / period
-            total += w * (array.get(chosenA, c) * math.cos(omega * barPos) + array.get(chosenB, c) * math.sin(omega * barPos))
+        last = nChosen - 1
+        if last >= 0
+            for c = 0 to last
+                period = f_get_int(chosenP, c)
+                score = f_get_float(chosenS, c)
+                cosA = f_get_float(chosenA, c)
+                sinB = f_get_float(chosenB, c)
+                if not na(period) and period != 0 and not na(score) and not na(cosA) and not na(sinB)
+                    w = blend == "Equal" ? 1.0 / weightSum : score / weightSum
+                    omega = 2.0 * math.pi / period
+                    total += w * (cosA * math.cos(omega * barPos) + sinB * math.sin(omega * barPos))
     total
 
 var float composite = na
@@ -58,101 +86,129 @@ f1 := na
 f2 := na
 f3 := na
 
-if bar_index >= n - 1 and maxP >= minP
+if bar_index >= n - 1 and maxP >= minP and n > 0
     raw = array.new_float(n)
-    for i = 0 to n - 1
-        array.set(raw, i, src[n - 1 - i])
+    lastBar = n - 1
+    if lastBar >= 0
+        for i = 0 to lastBar
+            f_set_float(raw, i, src[n - 1 - i])
 
     sumX = 0.0
     sumY = 0.0
     sumXY = 0.0
     sumXX = 0.0
-    for i = 0 to n - 1
-        y = array.get(raw, i)
-        sumX += i
-        sumY += y
-        sumXY += i * y
-        sumXX += i * i
+    if lastBar >= 0
+        for i = 0 to lastBar
+            y = f_get_float(raw, i)
+            if not na(y)
+                sumX += i
+                sumY += y
+                sumXY += i * y
+                sumXX += i * i
     denom = n * sumXX - sumX * sumX
     slope = denom != 0 ? (n * sumXY - sumX * sumY) / denom : 0.0
     intercept = (sumY - slope * sumX) / n
 
     ywin = array.new_float(n)
     sumYY = 0.0
-    for i = 0 to n - 1
-        yi = array.get(raw, i) - (intercept + slope * i)
-        array.set(ywin, i, yi)
-        sumYY += yi * yi
+    if lastBar >= 0
+        for i = 0 to lastBar
+            rawY = f_get_float(raw, i)
+            if not na(rawY)
+                yi = rawY - (intercept + slope * i)
+                f_set_float(ywin, i, yi)
+                sumYY += yi * yi
 
     span = maxP - minP + 1
     scores = array.new_float(span, 0.0)
     cosCoef = array.new_float(span, 0.0)
     sinCoef = array.new_float(span, 0.0)
-    for period = minP to maxP
-        omega = 2.0 * math.pi / period
-        cosW = math.cos(omega)
-        sinW = math.sin(omega)
-        cosI = 1.0
-        sinI = 0.0
-        sumC = 0.0
-        sumS = 0.0
-        for i = 0 to n - 1
-            yi = array.get(ywin, i)
-            sumC += yi * cosI
-            sumS += yi * sinI
-            nextCos = cosI * cosW - sinI * sinW
-            sinI := sinI * cosW + cosI * sinW
-            cosI := nextCos
-        idx = period - minP
-        array.set(cosCoef, idx, 2.0 * sumC / n)
-        array.set(sinCoef, idx, 2.0 * sumS / n)
-        rawScore = sumYY > 0 ? (sumC * sumC + sumS * sumS) / sumYY : 0.0
-        array.set(scores, idx, rawScore / (n / 2.0))
+    if maxP >= minP
+        for period = minP to maxP
+            omega = 2.0 * math.pi / period
+            cosW = math.cos(omega)
+            sinW = math.sin(omega)
+            cosI = 1.0
+            sinI = 0.0
+            sumC = 0.0
+            sumS = 0.0
+            if lastBar >= 0
+                for i = 0 to lastBar
+                    yi = f_get_float(ywin, i)
+                    if not na(yi)
+                        sumC += yi * cosI
+                        sumS += yi * sinI
+                    nextCos = cosI * cosW - sinI * sinW
+                    sinI := sinI * cosW + cosI * sinW
+                    cosI := nextCos
+            idx = period - minP
+            f_set_float(cosCoef, idx, 2.0 * sumC / n)
+            f_set_float(sinCoef, idx, 2.0 * sumS / n)
+            rawScore = sumYY > 0 ? (sumC * sumC + sumS * sumS) / sumYY : 0.0
+            f_set_float(scores, idx, rawScore / (n / 2.0))
 
     // Collect local peaks, strongest first.
     peakPeriod = array.new_int()
     peakScore = array.new_float()
-    for period = minP to maxP
-        idx = period - minP
-        sc = array.get(scores, idx)
-        left = period > minP ? array.get(scores, idx - 1) : -1.0
-        right = period < maxP ? array.get(scores, idx + 1) : -1.0
-        if sc > 0 and sc >= left and sc >= right
-            array.push(peakPeriod, period)
-            array.push(peakScore, sc)
+    if maxP >= minP
+        for period = minP to maxP
+            idx = period - minP
+            sc = f_get_float(scores, idx)
+            left = period > minP ? f_get_float(scores, idx - 1) : -1.0
+            right = period < maxP ? f_get_float(scores, idx + 1) : -1.0
+            if not na(sc) and not na(left) and not na(right) and sc > 0 and sc >= left and sc >= right
+                array.push(peakPeriod, period)
+                array.push(peakScore, sc)
 
     chosenP = array.new_int()
     chosenS = array.new_float()
     chosenA = array.new_float()
     chosenB = array.new_float()
-    if array.size(peakPeriod) > 0
+    peakCount = array.size(peakPeriod)
+    if peakCount > 0 and array.size(peakScore) == peakCount
         // Selection sort by score, then keep up to three separated peaks.
-        for a = 0 to array.size(peakPeriod) - 1
+        // Do not start an inner loop at peakCount: Pine would count down
+        // from peakCount to peakCount - 1 and request the out-of-range index.
+        lastPeak = peakCount - 1
+        for a = 0 to lastPeak
             best = a
-            for b = a + 1 to array.size(peakPeriod) - 1
-                if array.get(peakScore, b) > array.get(peakScore, best)
-                    best := b
+            if a < lastPeak
+                for b = a + 1 to lastPeak
+                    scoreB = f_get_float(peakScore, b)
+                    scoreBest = f_get_float(peakScore, best)
+                    if not na(scoreB) and not na(scoreBest) and scoreB > scoreBest
+                        best := b
             if best != a
-                tmpP = array.get(peakPeriod, a)
-                tmpS = array.get(peakScore, a)
-                array.set(peakPeriod, a, array.get(peakPeriod, best))
-                array.set(peakScore, a, array.get(peakScore, best))
-                array.set(peakPeriod, best, tmpP)
-                array.set(peakScore, best, tmpS)
-        for k = 0 to array.size(peakPeriod) - 1
+                tmpP = f_get_int(peakPeriod, a)
+                tmpS = f_get_float(peakScore, a)
+                bestP = f_get_int(peakPeriod, best)
+                bestS = f_get_float(peakScore, best)
+                if not na(tmpP) and not na(tmpS) and not na(bestP) and not na(bestS)
+                    f_set_int(peakPeriod, a, bestP)
+                    f_set_float(peakScore, a, bestS)
+                    f_set_int(peakPeriod, best, tmpP)
+                    f_set_float(peakScore, best, tmpS)
+        for k = 0 to lastPeak
             if array.size(chosenP) < 3
-                cand = array.get(peakPeriod, k)
-                ok = true
-                if array.size(chosenP) > 0
-                    for c = 0 to array.size(chosenP) - 1
-                        if not f_sep(cand, array.get(chosenP, c))
-                            ok := false
-                if ok
-                    idx = cand - minP
-                    array.push(chosenP, cand)
-                    array.push(chosenS, array.get(peakScore, k))
-                    array.push(chosenA, array.get(cosCoef, idx))
-                    array.push(chosenB, array.get(sinCoef, idx))
+                cand = f_get_int(peakPeriod, k)
+                candScore = f_get_float(peakScore, k)
+                if not na(cand) and not na(candScore)
+                    ok = true
+                    chosenCount = array.size(chosenP)
+                    if chosenCount > 0
+                        for c = 0 to chosenCount - 1
+                            other = f_get_int(chosenP, c)
+                            if na(other) or not f_sep(cand, other)
+                                ok := false
+                    if ok
+                        idx = cand - minP
+                        cosA = f_get_float(cosCoef, idx)
+                        sinB = f_get_float(sinCoef, idx)
+                        if not na(cosA) and not na(sinB)
+                            array.push(chosenP, cand)
+                            array.push(chosenS, candScore)
+                            array.push(chosenA, cosA)
+                            array.push(chosenB, sinB)
 
     nChosen = array.size(chosenP)
     if nChosen > 0
@@ -161,30 +217,36 @@ if bar_index >= n - 1 and maxP >= minP
             weightSum := nChosen
         else
             for c = 0 to nChosen - 1
-                weightSum += array.get(chosenS, c)
+                scoreC = f_get_float(chosenS, c)
+                if not na(scoreC)
+                    weightSum += scoreC
         composite := f_value_at(n - 1, nChosen, weightSum, blendMode, chosenP, chosenS, chosenA, chosenB)
-        p1 := array.get(chosenP, 0)
-        f1 := array.get(chosenS, 0)
+        p1 := f_get_int(chosenP, 0)
+        f1 := f_get_float(chosenS, 0)
         if nChosen > 1
-            p2 := array.get(chosenP, 1)
-            f2 := array.get(chosenS, 1)
+            p2 := f_get_int(chosenP, 1)
+            f2 := f_get_float(chosenS, 1)
         if nChosen > 2
-            p3 := array.get(chosenP, 2)
-            f3 := array.get(chosenS, 2)
+            p3 := f_get_int(chosenP, 2)
+            f3 := f_get_float(chosenS, 2)
 
         if barstate.islast
-            if array.size(projLines) > 0
-                for li = 0 to array.size(projLines) - 1
-                    line.delete(array.get(projLines, li))
+            lineCount = array.size(projLines)
+            if lineCount > 0
+                for li = 0 to lineCount - 1
+                    lnOld = f_get_line(projLines, li)
+                    if not na(lnOld)
+                        line.delete(lnOld)
                 array.clear(projLines)
             if not na(projLabel)
                 label.delete(projLabel)
             prev = composite
-            for k = 1 to displacement
-                nxt = f_value_at(n - 1 + k, nChosen, weightSum, blendMode, chosenP, chosenS, chosenA, chosenB)
-                ln = line.new(bar_index + k - 1, prev, bar_index + k, nxt, color=color.orange, width=2)
-                array.push(projLines, ln)
-                prev := nxt
+            if displacement >= 1
+                for k = 1 to displacement
+                    nxt = f_value_at(n - 1 + k, nChosen, weightSum, blendMode, chosenP, chosenS, chosenA, chosenB)
+                    ln = line.new(bar_index + k - 1, prev, bar_index + k, nxt, color=color.orange, width=2)
+                    array.push(projLines, ln)
+                    prev := nxt
             projLabel := label.new(bar_index + displacement, prev, " +" + str.tostring(displacement), style=label.style_label_left, color=color.new(color.orange, 80), textcolor=color.orange, size=size.small)
 
 plot(composite, "Williams Cycle Forecast", color=color.orange, linewidth=2)
