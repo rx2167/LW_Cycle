@@ -1,0 +1,155 @@
+//@version=5
+// Crowd Sentiment Index — reconstruction for TradingView.
+//
+// Source article: Karl Montevirgen, "Trading Against the Crowd with the
+// Williams Sentiment Index," StockCharts ChartWatchers, 1 September 2023.
+// https://articles.stockcharts.com/article/articles-chartwatchers-2023-08-trading-against-the-crowd-with-823/
+//
+// The article says the Williams Sentiment Index measures what financial
+// analysts and advisors say about a given market. It cites Jim Sibbet's
+// 1960s method: the percentage of bullish newsletters. The indicator is
+// contrarian. A cross above the blue line is exceedingly bullish and a
+// sell signal. A cross below the red line is exceedingly bearish and a
+// buy signal. It is designed for weekly and daily charts. The article
+// also says context is king: do not treat every extreme as equal, do not
+// fade a strong uptrend just because sentiment is ultra-bullish, and do
+// not act until price confirms a reversal.
+//
+// The article does not publish the formula, the advisor list, the
+// threshold numbers, or a smoothing rule. The article charts and
+// StockCharts help show the blue line at 75 and the red line at 25.
+// Those defaults are used here and can be changed. StockCharts Version 11
+// is more responsive than the original advisor percent. That formula is
+// proprietary. This script does not invent those weights or that blend.
+//
+// Reconstruction choices, labeled as such in the inputs:
+// - Williams' per-stock and per-commodity advisor survey is not on
+//   TradingView. The default series is AAII:BULLISH, the weekly percent
+//   of individual investors who are bullish on the US stock market.
+//   That is a public crowd survey, not Williams' advisor count, and it
+//   is not specific to the chart symbol. Point "Bullish percent symbol"
+//   at another 0-100 bullish series if you have one.
+// - The weekly survey is held across daily bars. No extra smoothing is
+//   added, because the responsiveness rule is unpublished.
+// - AAII:BEARISH is shown in the table only. It is not blended into the
+//   index. The article plots one sentiment line.
+// - Price context uses a moving average of the chart close. The article
+//   says to wait for a reversal and, in an uptrend, to wait for the
+//   trend to break down. It does not name the average length.
+indicator("Crowd Sentiment Index", shorttitle="Crowd SI", overlay=false, max_labels_count=80)
+
+bullSymbol = input.symbol("AAII:BULLISH", "Bullish percent symbol", group="Sentiment series", tooltip="Reconstruction proxy. Default is AAII:BULLISH, the weekly AAII bullish percent for the US stock market. The article's index uses advisor opinion on a given market. TradingView does not provide Williams' per-stock advisor survey. Enter another symbol whose close is a 0-100 bullish percent if you have one.")
+bearSymbol = input.symbol("AAII:BEARISH", "Bearish percent symbol", group="Sentiment series", tooltip="Companion only. Shown in the table. Not blended into the index, because the article plots one sentiment line and does not publish a bull/bear blend.")
+surveyTf = input.timeframe("W", "Survey timeframe", group="Sentiment series", tooltip="The public crowd surveys used here are weekly. The last completed survey bar is held on daily charts. The article says the index is designed for weekly and daily charts.")
+scaleMode = input.string("Auto", "Percent scale", options=["Auto", "Already 0-100", "Fraction 0-1"], group="Sentiment series", tooltip="Auto treats a reading at or below 1 as a fraction and multiplies it by 100. AAII on TradingView is already 0-100.")
+showBearish = input.bool(true, "Show bearish companion in table", group="Sentiment series")
+
+blueLevel = input.float(75.0, "Blue line (bullish threshold)", minval=0.0, maxval=100.0, step=1.0, group="Thresholds", tooltip="Article charts and StockCharts help: blue line, default 75. A cross above this line is the article's exceedingly bullish sell signal. The article text does not print the number.")
+redLevel = input.float(25.0, "Red line (bearish threshold)", minval=0.0, maxval=100.0, step=1.0, group="Thresholds", tooltip="Article charts and StockCharts help: red line, default 25. A cross below this line is the article's exceedingly bearish buy signal. The article text does not print the number.")
+showBackground = input.bool(true, "Shade extreme zones", group="Thresholds")
+showCrossLabels = input.bool(true, "Label threshold crosses", group="Thresholds")
+
+showContext = input.bool(true, "Show price context", group="Context", tooltip="Article: context is king. Extremes are setups. Wait for price confirmation of a reversal. In an uptrend, wait for the trend to break down before selling.")
+contextLen = input.int(20, "Context average length", minval=2, maxval=200, group="Context", tooltip="Reconstruction setting. Bars in the chart-close moving average used as the trend check. The article does not specify this length.")
+confirmBars = input.int(10, "Confirmation window (bars)", minval=1, maxval=100, group="Context", tooltip="Reconstruction setting. After a threshold cross, how many chart bars to watch for a price reversal. The article does not specify this window.")
+
+f_to_percent(float raw) =>
+    if na(raw)
+        na
+    else if scaleMode == "Fraction 0-1"
+        raw * 100.0
+    else if scaleMode == "Already 0-100"
+        raw
+    else
+        raw <= 1.0 ? raw * 100.0 : raw
+
+rawBull = request.security(bullSymbol, surveyTf, close, barmerge.gaps_off, barmerge.lookahead_off, ignore_invalid_symbol=true)
+rawBear = request.security(bearSymbol, surveyTf, close, barmerge.gaps_off, barmerge.lookahead_off, ignore_invalid_symbol=true)
+bullPct = f_to_percent(rawBull)
+bearPct = f_to_percent(rawBear)
+sentiment = bullPct
+
+blue = math.max(blueLevel, redLevel)
+red = math.min(blueLevel, redLevel)
+
+aboveBlue = not na(sentiment) and sentiment > blue
+belowRed = not na(sentiment) and sentiment < red
+// Article: cross above the blue line is a sell signal; cross below the
+// red line is a buy signal. Equality with the line is not a cross.
+sellCross = ta.crossover(sentiment, blue)
+buyCross = ta.crossunder(sentiment, red)
+
+contextMa = ta.sma(close, contextLen)
+priceAbove = not na(contextMa) and close > contextMa
+priceBelow = not na(contextMa) and close < contextMa
+trendBrokeDown = ta.crossunder(close, contextMa)
+trendTurnedUp = ta.crossover(close, contextMa)
+
+var int barsSinceSell = na
+var int barsSinceBuy = na
+if sellCross
+    barsSinceSell := 0
+else if not na(barsSinceSell)
+    barsSinceSell += 1
+if buyCross
+    barsSinceBuy := 0
+else if not na(barsSinceBuy)
+    barsSinceBuy += 1
+
+sellPending = not na(barsSinceSell) and barsSinceSell <= confirmBars
+buyPending = not na(barsSinceBuy) and barsSinceBuy <= confirmBars
+// Reconstruction of the article's confirmation rule. The article says
+// not to act until price confirms a reversal, and in an uptrend to wait
+// for the trend to break down. It does not name this average or window.
+sellConfirmed = showContext and sellPending and trendBrokeDown
+buyConfirmed = showContext and buyPending and trendTurnedUp
+sellNoise = showContext and aboveBlue and priceAbove
+buyWatch = showContext and belowRed and priceBelow
+
+plot(sentiment, "Crowd sentiment", color=color.new(#2e7d32, 0), linewidth=2)
+plot(blue, "Blue line", color=color.new(color.blue, 0), linewidth=1, style=plot.style_line)
+plot(red, "Red line", color=color.new(color.red, 0), linewidth=1, style=plot.style_line)
+hline(50, "Mid", color=color.new(color.gray, 60), linestyle=hline.style_dotted)
+
+bgcolor(showBackground and aboveBlue ? color.new(color.blue, 88) : na, title="Exceedingly bullish background")
+bgcolor(showBackground and belowRed ? color.new(color.red, 88) : na, title="Exceedingly bearish background")
+
+plotshape(sellCross, title="Sell cross", style=shape.triangledown, location=location.top, color=color.blue, size=size.tiny, text="Sell")
+plotshape(buyCross, title="Buy cross", style=shape.triangleup, location=location.bottom, color=color.red, size=size.tiny, text="Buy")
+plotshape(sellConfirmed, title="Sell confirmed", style=shape.xcross, location=location.top, color=color.navy, size=size.tiny, text="Ctx")
+plotshape(buyConfirmed, title="Buy confirmed", style=shape.xcross, location=location.bottom, color=color.maroon, size=size.tiny, text="Ctx")
+
+if showCrossLabels and sellCross
+    label.new(bar_index, blue, "Sell", style=label.style_label_down, color=color.new(color.blue, 20), textcolor=color.white, size=size.tiny)
+if showCrossLabels and buyCross
+    label.new(bar_index, red, "Buy", style=label.style_label_up, color=color.new(color.red, 20), textcolor=color.white, size=size.tiny)
+
+var table info = table.new(position.top_right, 2, 9, bgcolor=color.new(color.black, 25), border_width=1)
+
+zoneText = na(sentiment) ? "No survey data" : aboveBlue ? "Exceedingly bullish" : belowRed ? "Exceedingly bearish" : "Between thresholds"
+signalText = sellCross ? "Sell cross" : buyCross ? "Buy cross" : sellConfirmed ? "Sell confirmed" : buyConfirmed ? "Buy confirmed" : sellPending ? "Sell setup, waiting" : buyPending ? "Buy setup, waiting" : "No fresh cross"
+trendText = not showContext ? "Context off" : na(contextMa) ? "Average not ready" : priceAbove ? "Close above average" : priceBelow ? "Close below average" : "Close on average"
+contextText = not showContext ? "Off" : sellNoise ? "Uptrend: bullish extreme can be noise" : buyWatch ? "Bearish extreme; watch for a price bottom" : sellConfirmed ? "Sell setup and trend broke down" : buyConfirmed ? "Buy setup and price turned up" : sellPending and priceAbove ? "Wait for trend breakdown" : buyPending ? "Wait for reversal confirmation" : "No extreme setup"
+
+if barstate.islast
+    table.cell(info, 0, 0, "Crowd Sentiment", text_color=color.white, text_size=size.small)
+    table.cell(info, 1, 0, "Reconstruction", text_color=color.silver, text_size=size.small)
+    table.cell(info, 0, 1, "Reading", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 1, na(sentiment) ? "n/a" : str.tostring(sentiment, "#.##"), text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 2, "Bearish %", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 2, not showBearish ? "Off" : na(bearPct) ? "n/a" : str.tostring(bearPct, "#.##"), text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 3, "Zone", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 3, zoneText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 4, "Signal", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 4, signalText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 5, "Price context", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 5, trendText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 6, "Context note", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 6, contextText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 7, "Series", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 7, bullSymbol, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 8, "Thresholds", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 8, str.tostring(blue, "#.##") + " / " + str.tostring(red, "#.##"), text_color=color.white, text_size=size.small)
+
+if na(rawBull) and barstate.islast
+    label.new(bar_index, 50, "No data for the bullish percent symbol.\nSet a 0-100 survey series. Default AAII:BULLISH is a US stock-market proxy, not Williams' per-stock advisor survey.", style=label.style_label_left, color=color.new(color.black, 20), textcolor=color.white, size=size.small)

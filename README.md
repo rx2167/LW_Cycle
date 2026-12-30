@@ -88,3 +88,52 @@ An extreme is a setup. Williams said to wait for price, and that the better buy 
 | Normalization length | 156 | Reconstruction only. Three years of weekly bars. |
 
 AAII:BULLISH is the weekly percent of individual investors who are bullish on the US stock market. It is not Williams' advisor count, and it is not specific to the chart symbol. Point the symbol input at another 0-100 bullish series if you have one, including a Williams or Genesis feed. AAII bullish readings usually sit well below 75, so the published 75 line may rarely be reached on that proxy.
+
+## Crowd Sentiment Index
+
+TradingView Pine Script reconstruction of the sentiment method in [Trading Against the Crowd with the Williams Sentiment Index](https://articles.stockcharts.com/article/articles-chartwatchers-2023-08-trading-against-the-crowd-with-823/) (Karl Montevirgen, 1 September 2023).
+
+The article says the Williams Sentiment Index measures what financial analysts and advisors say about a given market. It cites Jim Sibbet's method of counting the percentage of bullish newsletters. The reading is contrarian:
+
+- A cross above the blue line is exceedingly bullish. That is a sell signal.
+- A cross below the red line is exceedingly bearish. That is a buy signal.
+- The index is designed for weekly and daily charts.
+- Context is king. Do not fade a strong uptrend just because sentiment is ultra-bullish. Wait for price to confirm a reversal. In an uptrend, wait for the trend to break down before selling.
+
+The article does not publish the formula, the advisor list, or the threshold numbers. The article charts and StockCharts help show the blue line at 75 and the red line at 25. StockCharts Version 11 is more responsive than the original advisor percent. That formula is proprietary. `indicators/crowd-sentiment-index.pine` does not invent those weights.
+
+### Add the crowd sentiment script to a chart
+
+1. Open [TradingView](https://www.tradingview.com/) and open a chart. Daily or weekly is the use the article describes.
+2. Open the **Pine Editor** at the bottom of the chart.
+3. Delete any existing editor text.
+4. Paste the full contents of `indicators/crowd-sentiment-index.pine`.
+5. Click **Save**, then **Add to chart**.
+
+The script opens in its own pane. The green line is the bullish percent. The blue line is the bullish threshold, default 75. The red line is the bearish threshold, default 25. A Sell label marks a cross above the blue line. A Buy label marks a cross below the red line. The table shows the reading, the zone, the latest signal, and the price-context note.
+
+An extreme is a setup. The article says to wait for confirmation of a reversal, and not to treat every ultra-bullish reading as a short if price is still in a strong uptrend.
+
+### Crowd sentiment inputs
+
+| Input | Default | Source |
+| --- | --- | --- |
+| Bullish percent symbol | AAII:BULLISH | Reconstruction proxy. The article's per-stock advisor survey is not on TradingView. |
+| Bearish percent symbol | AAII:BEARISH | Table companion only. Not blended into the index. |
+| Survey timeframe | W | Public crowd surveys used here are weekly |
+| Blue line | 75 | Article charts and StockCharts help. The article text does not print the number. |
+| Red line | 25 | Article charts and StockCharts help. The article text does not print the number. |
+| Context average length | 20 | Reconstruction only. The article does not name the average. |
+| Confirmation window | 10 bars | Reconstruction only. The article does not name the window. |
+
+`AAII:BULLISH` is the weekly percent of individual investors bullish on the US stock market. It is not Williams' advisor count, and it is not specific to the chart symbol. Point the bullish percent symbol at another 0-100 series if you have one, including a Williams or advisor feed.
+
+AAII bullish readings usually sit well inside 25 to 75. From 5 August 2026 through 23 December 2026 the published AAII bullish percent ranged from 28.8 to 42.7, so the default 75 and 25 crosses may not print on that proxy. The plotted line will not match the StockCharts charts of CSCO or BAC.
+
+### What the crowd article does specify
+
+- Measure what analysts and advisors say, in the tradition of the percent of bullish newsletters.
+- Cross above the blue line: exceedingly bullish, sell signal.
+- Cross below the red line: exceedingly bearish, buy signal.
+- Use weekly or daily charts.
+- Read extremes in context with price. Wait for a reversal. In an uptrend, wait for the trend to break down before selling.
