@@ -1,0 +1,53 @@
+//@version=5
+indicator("WillTrend [Larry Williams Proxy]", overlay=true, timeframe="", timeframe_gaps=true)
+
+// --- Inputs ---
+atrLen   = input.int(66, "ATR Length", minval=1)
+mult     = input.float(2.236, "ATR Multiplier", step=0.001, minval=0.1)
+srcMode  = input.string("HL2 (Bar Midpoint)", "Anchor Source", options=["HL2 (Bar Midpoint)", "10-Bar Midpoint"])
+showFill = input.bool(true, "Highlight Trend Zone")
+
+// --- Anchor & Volatility ---
+midpoint = srcMode == "HL2 (Bar Midpoint)" ? hl2 : math.avg(ta.highest(high, 10), ta.lowest(low, 10))
+atrVal   = ta.atr(atrLen)
+
+upperBand = midpoint + mult * atrVal
+lowerBand = midpoint - mult * atrVal
+
+// --- Ratcheting Trailing Stop Logic ---
+var float trailStop = na
+var int   trend     = 1  // 1 = Uptrend, -1 = Downtrend
+
+if barstate.isfirst
+    trailStop := lowerBand
+    trend     := 1
+else
+    if trend == 1
+        // In uptrend, stop ratchets up only
+        trailStop := math.max(lowerBand, nz(trailStop[1], lowerBand))
+        // Flip to downtrend if close breaks below stop
+        if close < trailStop
+            trend     := -1
+            trailStop := upperBand
+    else
+        // In downtrend, stop ratchets down only
+        trailStop := math.min(upperBand, nz(trailStop[1], upperBand))
+        // Flip to uptrend if close breaks above stop
+        if close > trailStop
+            trend     := 1
+            trailStop := lowerBand
+
+// --- Plotting ---
+trendColor = trend == 1 ? color.new(#00bfa5, 0) : color.new(#ff5252, 0)
+pStop      = plot(trailStop, "WillTrend Stop", color=trendColor, linewidth=2)
+pPrice     = plot(hl2, display=display.none, editable=false)
+
+fillColor  = trend == 1 ? color.new(#00bfa5, 88) : color.new(#ff5252, 88)
+fill(pStop, pPrice, color=showFill ? fillColor : na, title="Trend Cloud")
+
+// --- Alerts ---
+bullFlip = trend == 1 and trend[1] == -1
+bearFlip = trend == -1 and trend[1] == 1
+
+alertcondition(bullFlip, title="WillTrend Bullish Flip", message="WillTrend flipped BULLISH on {{ticker}} ({{interval}})")
+alertcondition(bearFlip, title="WillTrend Bearish Flip", message="WillTrend flipped BEARISH on {{ticker}} ({{interval}})")
