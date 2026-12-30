@@ -1,0 +1,125 @@
+//@version=5
+// Williams Sentiment Index — reconstruction for TradingView.
+//
+// Larry Williams published this index as advisor sentiment, not as a
+// price oscillator. In The Right Stock at the Right Time (Wiley, 2003),
+// chapter 9, he says the raw reading is the percent of surveyed analysts
+// who are bullish, out of all votes cast. Readings over 75 mark excessive
+// bullishness. Readings of 25 or less mark the zone where market lows
+// are most likely. He first described the index in New Thinking in
+// Technical Analysis (Bloomberg / Wiley, 2000). Later versions, including
+// the StockCharts and TradeStation "Version 11" index, use the same
+// advisor survey and are more responsive. Those formulas are proprietary.
+//
+// Williams also says the published index is proprietary beyond that raw
+// percent: public activity, put/call ratios, and smoothing are blended
+// in, and the weights are not published. This script does not invent
+// those weights.
+//
+// The TradingView page the user sent,
+// https://es.tradingview.com/script/nbfbGYbk-Williams-Sentiment-Index-tradeviZion/
+// is an invite-only script. Its public description says the line is built
+// from the chart's own price and does not use advisor polls. That is a
+// different formula from the index Williams published. This script does
+// not copy that page, and it does not treat price as the sentiment survey.
+//
+// Reconstruction choices, labeled as such in the inputs:
+// - Williams' per-stock and per-commodity advisor survey is not on
+//   TradingView. The default series is AAII:BULLISH, the weekly percent
+//   of individual investors who are bullish on the US stock market.
+//   That is a public survey proxy, not Williams' advisor count, and it
+//   is not specific to the chart symbol.
+// - Point "Bullish percent symbol" at another 0-100 bullish series if
+//   you have one, including a Williams or Genesis feed.
+// - Put/call is shown only in the table when that companion is on. It is
+//   not blended into the index.
+// - The 18-week average filter is Williams' published trend check. It
+//   does not change the sentiment line.
+indicator("Williams Sentiment Index", shorttitle="WSI", overlay=false, max_labels_count=50)
+
+bullSymbol = input.symbol("AAII:BULLISH", "Bullish percent symbol", group="Sentiment series", tooltip="Reconstruction proxy. Default is AAII:BULLISH, the weekly AAII bullish percent for the US stock market. Williams' index uses his own advisor survey for the stock or commodity, which TradingView does not provide. Enter another symbol whose close is a 0-100 bullish percent if you have one.")
+surveyTf = input.timeframe("W", "Survey timeframe", group="Sentiment series", tooltip="Williams described weekly advisor readings. AAII is also a weekly survey. The last completed survey bar is held on daily charts.")
+scaleMode = input.string("Auto", "Percent scale", options=["Auto", "Already 0-100", "Fraction 0-1"], group="Sentiment series", tooltip="Auto treats a reading at or below 1 as a fraction and multiplies it by 100. AAII on TradingView is already 0-100.")
+
+overbought = input.float(75.0, "Overbought level", minval=0.0, maxval=100.0, step=1.0, group="Extremes", tooltip="Williams: more than 75 percent of advisors bullish. Sell setup, not an entry by itself.")
+oversold = input.float(25.0, "Oversold level", minval=0.0, maxval=100.0, step=1.0, group="Extremes", tooltip="Williams: 25 percent or fewer advisors bullish. Buy setup, not an entry by itself.")
+showBackground = input.bool(true, "Show background colors", group="Extremes")
+
+showTrendFilter = input.bool(true, "Show 18-week trend filter", group="Trend filter", tooltip="Williams, 2003: the better 25 percent buy readings came when the weekly close was above the 18-week average of weekly closes. Short setups used a weekly close below that average while sentiment was above 75.")
+trendLen = input.int(18, "Trend average length (weeks)", minval=1, maxval=104, group="Trend filter", tooltip="Williams used 18 weeks.")
+
+showPutCall = input.bool(false, "Show put/call companion", group="Companion series", tooltip="Williams said put/call ratios are a factor in the proprietary index. He did not publish the blend. This shows the latest ratio in the table and does not change the sentiment line.")
+putCallSymbol = input.symbol("USI:PCCE", "Put/call symbol", group="Companion series", tooltip="Default is the CBOE equity put/call ratio on TradingView. Market-wide, not specific to the chart symbol.")
+
+normalize = input.bool(false, "Normalize to lookback range", group="Reconstruction", tooltip="Off by default. Williams' published rule uses the raw bullish percent. Turn this on only as a reconstruction if the chosen survey rarely reaches 75 or 25. The formula is the 0-100 range position Williams published for other sentiment series: (value - lowest) / (highest - lowest) * 100.")
+normLen = input.int(156, "Normalization length (survey bars)", minval=2, maxval=520, group="Reconstruction", tooltip="Reconstruction only. 156 weekly bars is three years, the lookback Williams used when he normalized other sentiment readings. Not part of the published raw sentiment rule.")
+
+f_to_percent(float raw) =>
+    if na(raw)
+        na
+    else if scaleMode == "Fraction 0-1"
+        raw * 100.0
+    else if scaleMode == "Already 0-100"
+        raw
+    else
+        raw <= 1.0 ? raw * 100.0 : raw
+
+rawSurvey = request.security(bullSymbol, surveyTf, close, barmerge.gaps_off, barmerge.lookahead_off, ignore_invalid_symbol=true)
+bullPct = f_to_percent(rawSurvey)
+
+hi = ta.highest(bullPct, normLen)
+lo = ta.lowest(bullPct, normLen)
+span = hi - lo
+normPct = na(bullPct) or na(span) ? na : span == 0 ? 50.0 : 100.0 * (bullPct - lo) / span
+sentiment = normalize ? normPct : bullPct
+
+weeklyClose = request.security(syminfo.tickerid, "W", close, barmerge.gaps_off, barmerge.lookahead_off)
+weeklySma = request.security(syminfo.tickerid, "W", ta.sma(close, trendLen), barmerge.gaps_off, barmerge.lookahead_off)
+trendUp = not na(weeklyClose) and not na(weeklySma) and weeklyClose > weeklySma
+trendDown = not na(weeklyClose) and not na(weeklySma) and weeklyClose < weeklySma
+
+putCall = request.security(putCallSymbol, "D", close, barmerge.gaps_off, barmerge.lookahead_off, ignore_invalid_symbol=true)
+
+ob = math.max(overbought, oversold)
+os = math.min(overbought, oversold)
+// Williams: over 75 percent is excessive bullishness; 25 percent or less
+// is the zone where lows are most likely.
+stretchedBull = not na(sentiment) and sentiment > ob
+stretchedBear = not na(sentiment) and sentiment <= os
+
+plot(sentiment, "Sentiment", color=color.new(#2e7d32, 0), linewidth=2)
+plot(ob, "Overbought", color=color.new(color.red, 20), linewidth=1, style=plot.style_line)
+plot(os, "Oversold", color=color.new(color.green, 20), linewidth=1, style=plot.style_line)
+hline(50, "Mid", color=color.new(color.gray, 60), linestyle=hline.style_dotted)
+
+bgcolor(showBackground and stretchedBull ? color.new(color.red, 88) : na, title="Overbought background")
+bgcolor(showBackground and stretchedBear ? color.new(color.green, 88) : na, title="Oversold background")
+
+var table info = table.new(position.top_right, 2, 8, bgcolor=color.new(color.black, 25), border_width=1)
+
+zoneText = na(sentiment) ? "No survey data" : stretchedBull ? "Very bullish" : stretchedBear ? "Very bearish" : "Between extremes"
+trendText = not showTrendFilter ? "Filter off" : trendUp ? "Weekly close above average" : trendDown ? "Weekly close below average" : "Average not ready"
+buyFilter = showTrendFilter and stretchedBear and trendUp
+sellFilter = showTrendFilter and stretchedBull and trendDown
+filterText = not showTrendFilter ? "Off" : buyFilter ? "Buy zone and uptrend" : sellFilter ? "Sell zone and downtrend" : "Not aligned"
+
+if barstate.islast
+    table.cell(info, 0, 0, "Williams Sentiment", text_color=color.white, text_size=size.small)
+    table.cell(info, 1, 0, "Reconstruction", text_color=color.silver, text_size=size.small)
+    table.cell(info, 0, 1, "Reading", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 1, na(sentiment) ? "n/a" : str.tostring(sentiment, "#.##"), text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 2, "Raw bullish %", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 2, na(bullPct) ? "n/a" : str.tostring(bullPct, "#.##"), text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 3, "Zone", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 3, zoneText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 4, "18-week trend", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 4, trendText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 5, "Trend filter", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 5, filterText, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 6, "Series", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 6, bullSymbol, text_color=color.white, text_size=size.small)
+    table.cell(info, 0, 7, "Put/call", text_color=color.silver, text_size=size.small)
+    table.cell(info, 1, 7, not showPutCall ? "Off" : na(putCall) ? "n/a" : str.tostring(putCall, "#.###"), text_color=color.white, text_size=size.small)
+
+if na(rawSurvey) and barstate.islast
+    label.new(bar_index, 50, "No data for the bullish percent symbol.\nSet a 0-100 survey series. Default AAII:BULLISH is a US stock-market proxy, not Williams' advisor survey.", style=label.style_label_left, color=color.new(color.black, 20), textcolor=color.white, size=size.small)
