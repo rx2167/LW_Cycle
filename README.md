@@ -6,6 +6,10 @@ TradingView Pine Script reconstructions of Larry Williams tools. Scripts live in
 
 `indicators/willtrend.pine` is the WillTrend overlay. It is a separate file from the other indicators. Paste that file into the Pine Editor, then Save and Add to chart. The stop line sits on price: teal in an uptrend, red in a downtrend. Alerts fire on bullish and bearish flips.
 
+## Williams Valuation Index
+
+`indicators/williams-valuation-index.pine` is the user's Larry Williams Valuation Index script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It plots valuation against up to four comparison securities, including an automatic sector ETF, in its own pane.
+
 ## Williams Cycle Forecast
 
 TradingView Pine Script reconstruction of Larry Williams' **Williams Cycle Forecast**.
