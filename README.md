@@ -110,7 +110,7 @@ The article does not publish the formula, the advisor list, or the threshold num
 4. Paste the full contents of `indicators/crowd-sentiment-index.pine`.
 5. Click **Save**, then **Add to chart**.
 
-The script opens in its own pane. The green line is the bullish percent. The blue line is the bullish threshold, default 75. The red line is the bearish threshold, default 25. A Sell label marks a cross above the blue line. A Buy label marks a cross below the red line. The table shows the reading, the zone, the latest signal, and the price-context note.
+The script opens in its own pane. The green line is the sentiment reading. With **Normalize to lookback range** on, that line is the lookback rescale of the bullish percent. The blue line is the bullish threshold, default 75. The red line is the bearish threshold, default 25. A Sell label marks a cross above the blue line. A Buy label marks a cross below the red line. Threshold crosses and the table use the rescaled line when the option is on. The table also shows the raw bullish percent.
 
 An extreme is a setup. The article says to wait for confirmation of a reversal, and not to treat every ultra-bullish reading as a short if price is still in a strong uptrend.
 
@@ -125,10 +125,12 @@ An extreme is a setup. The article says to wait for confirmation of a reversal, 
 | Red line | 25 | Article charts and StockCharts help. The article text does not print the number. |
 | Context average length | 20 | Reconstruction only. The article does not name the average. |
 | Confirmation window | 10 bars | Reconstruction only. The article does not name the window. |
+| Normalize to lookback range | On | Reconstruction only. Same lookback rescale as `indicators/williams-sentiment-index.pine`. Default on because raw AAII:BULLISH rarely rises above 75. Not the article's raw rule. |
+| Normalization length | 156 | Reconstruction only. Three years of weekly bars. |
 
 `AAII:BULLISH` is the weekly percent of individual investors bullish on the US stock market. It is not Williams' advisor count, and it is not specific to the chart symbol. Point the bullish percent symbol at another 0-100 series if you have one, including a Williams or advisor feed.
 
-AAII bullish readings usually sit well inside 25 to 75. From 5 August 2026 through 23 December 2026 the published AAII bullish percent ranged from 28.8 to 42.7, so the default 75 and 25 crosses may not print on that proxy. The plotted line will not match the StockCharts charts of CSCO or BAC.
+AAII bullish readings usually sit well inside 25 to 75. From 5 August 2026 through 23 December 2026 the published AAII bullish percent ranged from 28.8 to 42.7, so the raw 75 cross may not print on that proxy. The lookback rescale maps the recent range onto 0-100 so the blue and red crosses can print. Turn **Normalize to lookback range** off to plot the raw percent. The plotted line will not match the StockCharts charts of CSCO or BAC.
 
 ### What the crowd article does specify
 
