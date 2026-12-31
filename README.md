@@ -2,6 +2,10 @@
 
 TradingView Pine Script reconstructions of Larry Williams tools. Indicator scripts live in `indicators/`. Strategy scripts live in `strategies/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
 
+## WillStop Pro
+
+`indicators/willstop-pro.pine` is the user's WillStop Pro script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It overlays trailing stops based on Larry Williams' WillStop method.
+
 ## Oscillator Evaluator
 
 `strategies/oscillator-evaluator.pine` is the user's Oscillator Evaluator script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It is a backtestable analysis strategy and opens in its own pane. Choose a strategy type and oscillator, then use the time range and walk-forward inputs to backtest.
