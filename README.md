@@ -10,6 +10,10 @@ TradingView Pine Script reconstructions of Larry Williams tools. Scripts live in
 
 `indicators/williams-valuation-index.pine` is the user's Larry Williams Valuation Index script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It plots valuation against up to four comparison securities, including an automatic sector ETF, in its own pane.
 
+## Qualified Trend Break Signals
+
+`indicators/qualified-trend-break.pine` is the user's Qualified Trend Break Signals script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It overlays qualified buy and sell trend-line breaks on price.
+
 ## Williams Cycle Forecast
 
 TradingView Pine Script reconstruction of Larry Williams' **Williams Cycle Forecast**.
