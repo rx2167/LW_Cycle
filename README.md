@@ -1,6 +1,10 @@
 # LW Cycle
 
-TradingView Pine Script reconstructions of Larry Williams tools. Scripts live in `indicators/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
+TradingView Pine Script reconstructions of Larry Williams tools. Indicator scripts live in `indicators/`. Strategy scripts live in `strategies/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
+
+## Dual Moving Average
+
+`strategies/dual-moving-average.pine` is the Dual Moving Average strategy, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It overlays 9- and 21-period simple moving averages and enters long or short on a recent crossover when the slower average's angle clears the Angle input.
 
 ## WillTrend
 
