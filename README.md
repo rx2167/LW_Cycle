@@ -2,6 +2,10 @@
 
 TradingView Pine Script reconstructions of Larry Williams tools. Indicator scripts live in `indicators/`. Strategy scripts live in `strategies/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
 
+## Oscillator Evaluator
+
+`strategies/oscillator-evaluator.pine` is the user's Oscillator Evaluator script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It is a backtestable analysis strategy and opens in its own pane. Choose a strategy type and oscillator, then use the time range and walk-forward inputs to backtest.
+
 ## Dual Moving Average
 
 `strategies/dual-moving-average.pine` is the Dual Moving Average strategy, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It overlays 9- and 21-period simple moving averages and enters long or short on a recent crossover when the slower average's angle clears the Angle input.
