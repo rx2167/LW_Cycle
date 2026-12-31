@@ -1,0 +1,65 @@
+//@version=6
+strategy("WMFI Proxy Strategy", shorttitle = "WMFI Strat", overlay = false, max_bars_back = 5000,
+     initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 10,
+     commission_type = strategy.commission.percent, commission_value = 0.05, pyramiding = 0,
+     process_orders_on_close = false, calc_on_every_tick = false, calc_on_order_fills = false)
+// Backtestable version of WMFI Proxy (rx2167/LW_MoneyFlow, wmfi_proxy.pine).
+length    = input.int(13, "Flow length", minval = 1)
+normLen   = input.int(100, "Normalization length", minval = 2)
+mode      = input.string("Current (rolling)", "Normalization", options = ["Current (rolling)", "Legacy ACP"])
+useVolume = input.bool(false, "Weight by volume")
+upper     = input.float(74, "Upper level")
+lower     = input.float(26, "Lower level")
+weight = useVolume ? nz(volume) : 1.0
+flow   = math.sum((close - open) * weight, length)
+range_ = math.sum((high - low) * weight, length)
+ratio  = range_ > 0 ? flow / range_ : na
+hi = ta.highest(ratio, normLen)
+lo = ta.lowest(ratio, normLen)
+barsBack = last_bar_index - bar_index
+legacyHi = hi[math.min(barsBack, 5000)]
+legacyLo = lo[math.min(barsBack, 5000)]
+isLegacy = mode == "Legacy ACP"
+top    = isLegacy ? (barsBack <= 5000 ? legacyHi : na) : hi
+bottom = isLegacy ? (barsBack <= 5000 ? legacyLo : na) : lo
+span  = top - bottom
+raw   = span > 0 ? 100 * (top - ratio) / span : na
+index = na(raw) ? na : math.max(0.0, math.min(100.0, raw))
+// Trading settings
+string tradeMode = input.string("Long only", "Trade direction", options = ["Long only", "Long and short"], group = "Strategy")
+bool useStopLoss = input.bool(false, "Enable stop loss", group = "Risk management")
+float stopLossPct = input.float(5.0, "Stop loss %", minval = 0.1, maxval = 99.0, step = 0.1, group = "Risk management")
+bool useTakeProfit = input.bool(false, "Enable take profit", group = "Risk management")
+float takeProfitPct = input.float(10.0, "Take profit %", minval = 0.1, step = 0.1, group = "Risk management")
+bool allowShort = tradeMode == "Long and short"
+bool useBrackets = useStopLoss or useTakeProfit
+// Signals: same two crossings as the original indicator's alerts
+bool crossUp   = ta.crossover(index, upper)
+bool crossDown = ta.crossunder(index, lower)
+bool canTrade  = barstate.isconfirmed and not isLegacy and not na(index)
+bool buySignal  = canTrade and crossUp
+bool sellSignal = canTrade and crossDown
+// Optional stop loss / take profit
+placeBrackets(string exitId, string entryId, int direction, float basePrice) =>
+    if useBrackets and not na(basePrice)
+        float stopPrice  = useStopLoss   ? basePrice * (1.0 - direction * stopLossPct / 100.0)   : na
+        float limitPrice = useTakeProfit ? basePrice * (1.0 + direction * takeProfitPct / 100.0) : na
+        strategy.exit(exitId, from_entry = entryId, stop = stopPrice, limit = limitPrice)
+if strategy.position_size > 0
+    placeBrackets("Long protection", "Long", 1, strategy.position_avg_price)
+else if strategy.position_size < 0
+    placeBrackets("Short protection", "Short", -1, strategy.position_avg_price)
+// Entries and exits
+if buySignal and strategy.position_size <= 0
+    strategy.entry("Long", strategy.long, comment = "Buy")
+    placeBrackets("Long protection", "Long", 1, close)
+else if sellSignal
+    if allowShort and strategy.position_size >= 0
+        strategy.entry("Short", strategy.short, comment = "Short")
+        placeBrackets("Short protection", "Short", -1, close)
+    else if not allowShort and strategy.position_size > 0
+        strategy.close("Long", comment = "Sell")
+// Plots
+plot(index, "WMFI Proxy", color = color.red, linewidth = 2)
+hline(upper, "Upper level", color = color.green, linewidth = 2)
+hline(lower, "Lower level", color = color.red, linewidth = 2)

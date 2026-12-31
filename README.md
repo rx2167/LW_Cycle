@@ -1,6 +1,10 @@
 # LW Cycle
 
-TradingView Pine Script reconstructions of Larry Williams tools. Scripts live in `indicators/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
+TradingView Pine Script reconstructions of Larry Williams tools. Indicator scripts live in `indicators/`. Strategy scripts live in `strategies/`. This repository does not publish them on TradingView. Publishing needs a TradingView account.
+
+## WMFI Proxy Strategy
+
+`strategies/wmfi-proxy-strategy.pine` is the user's WMFI Proxy Strategy script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It is a backtestable strategy version of the WMFI Proxy indicator and opens in its own pane. A cross above the upper level is a buy. A cross below the lower level closes a long, or opens a short when Trade direction is Long and short.
 
 ## WillTrend
 
