@@ -6,6 +6,10 @@ TradingView Pine Script reconstructions of Larry Williams tools. Indicator scrip
 
 `strategies/dual-moving-average.pine` is the Dual Moving Average strategy, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It overlays 9- and 21-period simple moving averages and enters long or short on a recent crossover when the slower average's angle clears the Angle input.
 
+## WMFI Proxy Strategy
+
+`strategies/wmfi-proxy-strategy.pine` is the user's WMFI Proxy Strategy script, stored as its own file. Paste that file into the Pine Editor, then Save and Add to chart. It is a backtestable strategy version of the WMFI Proxy indicator and opens in its own pane. A cross above the upper level is a buy. A cross below the lower level closes a long, or opens a short when Trade direction is Long and short.
+
 ## WillTrend
 
 `indicators/willtrend.pine` is the WillTrend overlay. It is a separate file from the other indicators. Paste that file into the Pine Editor, then Save and Add to chart. The stop line sits on price: teal in an uptrend, red in a downtrend. Alerts fire on bullish and bearish flips.
